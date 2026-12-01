@@ -7,7 +7,7 @@ Branch `mainnet` in both repos (`aegis-giwa`, `aegis-watcher`). `main` stays the
 | Piece | Where | What it does |
 |---|---|---|
 | ScanRegistry v1.1.0 | `contracts/ScanRegistry.sol` | Same interface as Sepolia, plus two-step ownership (`transferOwnership` proposes, `acceptOwnership` takes over), so a mistyped owner address can't lock the registry. |
-| One-command deploy | `deploy/deploy-registry.mjs` | Dry run by default. `--send` deploys, adds the attesters, removes the deploy key's rights, proposes your Ledger as owner, submits Blockscout verification, and saves `deployments/<chainId>.json`. Tested on a local cancun chain. |
+| One-command deploy | `deploy/deploy-registry.mjs` | Dry run by default. `--send` deploys, adds the attesters, removes the deploy key's rights, proposes your Ledger as owner, submits Blockscout verification, and saves `deployments/<chainId>.json`. If it stops after the deploy, `--resume <registry>` sends only the missing steps. Rehearsed on GIWA Sepolia on Dec 1. |
 | Network-agnostic app | `api/_chain.js`, `api/config.js` | Every route and the page read `AEGIS_*` variables; defaults are Sepolia. Sepolia-only numbers and examples hide themselves on any other network. |
 | Watcher | `aegis-watcher/watcher.js` | Same scanner, now with a daily AI cap (`MAX_AI_PER_DAY`), and every full scan teaches its template to clone-scout. |
 | Clone-scout (new) | `aegis-watcher/clone-scout.js` | Finds every new token from mint events (factory-created ones too), matches it to a known template (metadata stripped, PUSH32 masked, minimal proxies resolved), and writes the inherited verdict on-chain (schema 5). It counts unknown templates and alerts at 10/50/200 clones. |
@@ -33,7 +33,7 @@ It prints the three addresses only. To put a key into an `.env` without displayi
 
 1. `cd /mnt/c/github/aegis-giwa && git fetch && git switch mainnet && cd deploy && npm i`
 2. `cp .env.example .env` and fill `DEPLOYER_KEY` (a Sepolia key with ~0.005 ETH), `ATTESTER_ADDRESS`, `OWNER_ADDRESS` (Ledger).
-3. `node deploy-registry.mjs` (dry run), then `node deploy-registry.mjs --send`.
+3. `node deploy-registry.mjs` (dry run), then `node deploy-registry.mjs --send`. If it stops after printing `ScanRegistry : 0x…`, run `node deploy-registry.mjs --resume 0x… --send`: it reads the registry and sends only the steps still missing.
 4. With the Ledger: open the new registry on the explorer → Write contract → `acceptOwnership()`.
 5. `git switch main`. The judged deploy never runs from this branch.
 
@@ -52,6 +52,10 @@ It prints the three addresses only. To put a key into an `.env` without displayi
    ```
    Before starting, check `templates.json` for partner templates whose verdict depends on a contract that will change on mainnet. Example: Gama's token template carries the score of the current launchpad. If Gama ships a fixed launchpad, hand-review the new token and record it with `learn-templates.js --review`.
 5. **Post** (draft below) as soon as the first mainnet attestation confirms.
+
+## Lesson from the Dec 1 rehearsal
+
+The first config transaction ran out of gas right after the deploy: `estimateGas` reached an RPC node that had not seen the new contract yet and returned 22,765 gas, the cost of a call to an empty address. The script now waits until the RPC returns the contract's code, sends every config call with a fixed 120,000 gas limit, and can finish a half-done deploy with `--resume`. Expect the same load-balanced RPC on mainnet.
 
 ## Known limitation (stated in every template report)
 
