@@ -347,7 +347,11 @@ document.querySelectorAll(".ex").forEach(el=>el.onclick=()=>{$("addr").value=el.
   try{
     const reg=new ethers.Contract(CONTRACT,ABI,readProvider());
     if(await reg.hasAttestation(qa)){ const a=await reg.getAttestation(qa);
-      setStatus("On-chain Aegis score: "+a.riskScore+"/100 (schema v"+a.schemaVersion+"). Press Scan for a fresh AI audit.","ok");
+      const sc=Number(a.riskScore), band=sc>=60?"high":sc>=25?"medium":"low";
+      if(Number(a.schemaVersion)===6){ // schema 6 = hand-reviewed launchpad (review file hash on-chain)
+        const st=$("status"); st.className="status ok";
+        st.innerHTML="Hand-reviewed launchpad: <b>"+sc+"/100 ("+band+")</b> · <a target=\"_blank\" rel=\"noopener\" href=\"https://github.com/Makabeez/aegis-giwa/tree/main/docs/reviews\">read the review ↗</a>. Scan runs a fresh automated AI audit, which can score differently.";
+      } else setStatus("On-chain Aegis score: "+sc+"/100 ("+band+"). Press Scan for a fresh AI audit.","ok");
     } else setStatus("Not scored on-chain yet. Press Scan to audit it now.");
   }catch(_){ setStatus("Press Scan to audit this contract."); }
 })();
